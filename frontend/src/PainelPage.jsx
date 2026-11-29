@@ -6,11 +6,14 @@ import CadastroUrnasView from "./CadastroUrnasView";
 import LinkConfirmacaoView from "./LinkConfirmacaoView";
 import RotasView from "./RotasView";
 import LocaisView from "./LocaisView";
+import RastreioView from "./RastreioView";
+import NotificacoesPush from "./NotificacoesPush";
 import "./painel.css";
 
 const ABAS = [
   { id: "acompanhamento", rotulo: "Acompanhamento" },
   { id: "rotas", rotulo: "Rotas" },
+  { id: "rastreio", rotulo: "Rotas em campo (GPS)" },
   { id: "locais", rotulo: "Locais de votação" },
   { id: "cadastro", rotulo: "Cadastro de urnas" },
   { id: "importar", rotulo: "Importar planilhas" },
@@ -39,6 +42,7 @@ export default function PainelPage({ usuario, token, onLogout }) {
             </button>
           ))}
         </nav>
+        <NotificacoesPush token={token} />
         <div className="menu-usuario">
           <span>{usuario.username}</span>
           <button onClick={onLogout}>Sair</button>
@@ -48,6 +52,7 @@ export default function PainelPage({ usuario, token, onLogout }) {
       <main className="conteudo">
         {aba === "acompanhamento" && <AcompanhamentoView token={token} onIrImportar={() => setAba("importar")} />}
         {aba === "rotas" && <RotasView token={token} onIrImportar={() => setAba("importar")} />}
+        {aba === "rastreio" && <RastreioView token={token} />}
         {aba === "locais" && <LocaisView token={token} onIrImportar={() => setAba("importar")} />}
         {aba === "cadastro" && <CadastroUrnasView token={token} onIrImportar={() => setAba("importar")} />}
         {aba === "link" && <LinkConfirmacaoView />}

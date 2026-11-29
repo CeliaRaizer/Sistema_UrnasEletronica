@@ -1,0 +1,44 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python manage.py check --deploy --fail-level ERROR
+        env: { DJANGO_SECRET_KEY: ci-nao-e-segredo-ci-nao-e-segredo-ci-nao-e-segredo-0123456789, DJANGO_DEBUG: "0", DJANGO_ALLOWED_HOSTS: localhost }
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      # Só as dependências que vão para produção (react, react-dom, leaflet). O Vite e o esbuild são ferramentas de
+      # desenvolvimento: não vão para o site publicado. Eles são atualizados pelo Dependabot (.github/dependabot.yml).
+      - run: npm audit --omit=dev --audit-level=high
+
+  higiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Falha se algum arquivo sensível ou gerado estiver versionado
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env|\.env\.prod|[^/]*\.sqlite3|[^/]*\.pem|[^/]*\.key)$|node_modules/|__pycache__/'; then
+            echo "Arquivos acima não devem estar no repositório."; exit 1
+          fi

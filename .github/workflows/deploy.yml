@@ -1,0 +1,28 @@
+# Publicação manual em staging ou produção (Actions → Deploy → Run workflow).
+# Requer, em Settings → Environments (staging / production), os segredos:
+#   SSH_HOST, SSH_USER, SSH_KEY (chave privada), e a pasta do projeto no servidor em APP_DIR (variável).
+name: Deploy
+on:
+  workflow_dispatch:
+    inputs:
+      ambiente: { description: "Ambiente", type: choice, options: [staging, production], default: staging }
+
+concurrency: deploy-${{ inputs.ambiente }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.ambiente }}      # production pode exigir aprovação manual nas configurações
+    steps:
+      - name: Atualiza e reinicia no servidor
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script_stop: true
+          script: |
+            cd ${{ vars.APP_DIR }}
+            git fetch --all && git checkout ${{ github.sha }}
+            docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+            docker image prune -f

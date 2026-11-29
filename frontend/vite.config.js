@@ -10,6 +10,7 @@ export default defineConfig({
     // o navegador chama /api no mesmo endereço do site e o Vite repassa ao Django
     proxy: {
       '/api': { target: 'http://localhost:8000', changeOrigin: true },
+      '/ws': { target: 'ws://localhost:8000', ws: true },  // tempo real do painel
     },
   },
 })

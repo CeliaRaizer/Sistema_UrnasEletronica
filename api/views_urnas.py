@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from . import geo
 from .importer import ErroImportacao, importar
 from .importer_locais import importar_locais_rotas
 from .importer_presidentes import importar_presidentes
@@ -16,6 +17,7 @@ from .manutencao import (ESCOPOS, copia_de_seguranca, excluir_local, excluir_rot
                          impacto_local, impacto_rota)
 from .models import (Entrega, LocalVotacao, Municipio, Ocorrencia, Rota, Secao, Urna,
                      normalizar_patrimonio)
+from .push import agendar_push_entrega
 
 
 def _hm(t):
@@ -140,6 +142,8 @@ class ConfirmarEntregaView(PublicoView):
         else:
             entrega.status = Entrega.ENTREGUE
         entrega.save()
+        if not divergente:
+            transaction.on_commit(lambda: agendar_push_entrega(entrega.pk), robust=True)
         urna.refresh_from_db()
         return Response({"resultado": "divergente" if divergente else "confirmada", **dados_urna(urna)})
 
@@ -354,6 +358,8 @@ def dados_local(local):
         "data_entrega": local.data_entrega.isoformat() if local.data_entrega else None,
         "hora_saida": _hm(local.hora_saida),
         "hora_prevista": _hm(local.hora_prevista),
+        "latitude": local.latitude,
+        "longitude": local.longitude,
     }
 
 
@@ -379,6 +385,15 @@ class EditarLocalView(APIView):
                     campos.append(chave)
         except ValueError as e:
             return erro(str(e))
+        if "latitude" in d or "longitude" in d:
+            lat, lng = d.get("latitude"), d.get("longitude")
+            if lat in (None, "") and lng in (None, ""):
+                local.latitude = local.longitude = None
+            elif geo.coordenadas_validas(lat, lng):
+                local.latitude, local.longitude = float(lat), float(lng)
+            else:
+                return erro("Coordenadas inválidas (latitude -90 a 90, longitude -180 a 180).")
+            campos += ["latitude", "longitude"]
         if campos:
             local.save(update_fields=campos)
         return Response(dados_local(local))

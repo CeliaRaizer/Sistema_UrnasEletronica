@@ -1,0 +1,67 @@
+# Produção / staging em um servidor com Docker (VPS).  HTTPS automático (Let's Encrypt) pelo Caddy.
+#
+#   cp .env.prod.example .env.prod   (edite)
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Staging e produção usam este mesmo arquivo com .env.prod diferentes (outro domínio, outra senha, outro banco).
+name: urnas-${AMBIENTE:-prod}
+services:
+  web:
+    build: { context: ., dockerfile: Dockerfile.cloud }
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      DATABASE_URL: postgres://urnas:${POSTGRES_PASSWORD}@db:5432/urnas
+      REDIS_URL: redis://redis:6379/0
+      DJANGO_ALLOWED_HOSTS: ${DOMINIO}
+      DJANGO_CSRF_TRUSTED_ORIGINS: https://${DOMINIO}
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    expose: ["8000"]
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: urnas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: urnas
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U urnas"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [web]
+    ports: ["80:80", "443:443"]
+    environment: { DOMINIO: "${DOMINIO}" }
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # Backup diário do banco (mantém 14 dias) no volume 'backups'
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on: [db]
+    environment: { PGPASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: [backups:/backups]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          pg_dump -h db -U urnas urnas | gzip > /backups/urnas-$$(date +%F).sql.gz
+          find /backups -name 'urnas-*.sql.gz' -mtime +14 -delete
+          sleep 86400
+        done
+
+volumes: { pgdata: {}, caddy_data: {}, caddy_config: {}, backups: {} }

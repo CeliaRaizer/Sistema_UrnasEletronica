@@ -3,4 +3,8 @@ djangorestframework
 django-cors-headers
 openpyxl
 whitenoise
-gunicorn
+channels
+daphne
+channels-redis
+psycopg[binary]
+pywebpush

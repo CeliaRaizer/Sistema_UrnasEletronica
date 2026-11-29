@@ -1,0 +1,13 @@
+# O GitHub abre pedidos de atualização (pull requests) quando saem versões novas ou correções de segurança.
+# Cada um roda o CI antes de você aceitar.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly }

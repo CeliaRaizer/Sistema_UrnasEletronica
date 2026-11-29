@@ -1,3 +1,6 @@
+import secrets
+
+from django.conf import settings
 from django.db import models
 
 
@@ -32,6 +35,10 @@ class LocalVotacao(models.Model):
     data_entrega = models.DateField(null=True, blank=True)
     hora_saida = models.TimeField(null=True, blank=True)      # saída (partida) do cartório
     hora_prevista = models.TimeField(null=True, blank=True)   # chegada prevista neste local
+    # Coordenadas (preenchidas por `manage.py geocodificar_locais` ou editadas à mão);
+    # usadas para achar o local mais próximo e avisar o presidente de prédio.
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
 
     class Meta:
         ordering = ["municipio__nome", "nome"]
@@ -49,12 +56,21 @@ class Rota(models.Model):
     responsavel = models.CharField(max_length=200, blank=True, help_text="Ex.: Celia / Daniel José Cantelli")
     placa = models.CharField(max_length=15, blank=True)
     celular = models.CharField(max_length=60, blank=True)
+    # Código secreto do link de rastreio (GPS do celular do motorista). Gerado sob demanda.
+    token_rastreio = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["numero"]
 
     def __str__(self):
         return f"Rota {self.numero}"
+
+    def garantir_token(self, renovar=False):
+        """Cria (ou renova, invalidando o link antigo) o token do link de rastreio."""
+        if renovar or not self.token_rastreio:
+            self.token_rastreio = secrets.token_urlsafe(24)
+            self.save(update_fields=["token_rastreio"])
+        return self.token_rastreio
 
 
 class Secao(models.Model):
@@ -123,3 +139,47 @@ class Ocorrencia(models.Model):
 
     def __str__(self):
         return f"{self.get_tipo_display()} - {self.entrega.urna}"
+
+
+class PushSubscription(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_subscriptions")
+    endpoint = models.URLField(max_length=2048, unique=True)
+    subscription = models.JSONField()
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-atualizado_em"]
+
+    def __str__(self):
+        return f"Inscrição push de {self.user}"
+
+
+class PosicaoRota(models.Model):
+    """Última posição GPS conhecida de uma rota. Só a última é guardada (minimização de dados, LGPD)."""
+    rota = models.OneToOneField(Rota, on_delete=models.CASCADE, related_name="posicao")
+    latitude = models.FloatField()
+    longitude = models.FloatField()
+    precisao_m = models.FloatField(null=True, blank=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.rota} @ {self.latitude:.5f},{self.longitude:.5f}"
+
+
+class AvisoChegada(models.Model):
+    """Registro de cada SMS/notificação enviado; a restrição única impede aviso repetido."""
+    rota = models.ForeignKey(Rota, on_delete=models.CASCADE, related_name="avisos")
+    local = models.ForeignKey(LocalVotacao, on_delete=models.CASCADE, related_name="avisos")
+    telefone = models.CharField(max_length=20)
+    mensagem = models.CharField(max_length=300)
+    canal = models.CharField(max_length=20, default="console")
+    sucesso = models.BooleanField(default=True)
+    detalhe = models.CharField(max_length=200, blank=True)
+    enviado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("rota", "local", "telefone")]
+        ordering = ["-enviado_em"]
+        verbose_name = "aviso de chegada"
+        verbose_name_plural = "avisos de chegada"

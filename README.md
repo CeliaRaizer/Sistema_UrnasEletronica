@@ -74,6 +74,15 @@ estar rodando **ao mesmo tempo**, em terminais separados.
 - `POST /api/logout/` — invalida o token atual (precisa enviar o token no header `Authorization: Token <token>`).
 - `GET /api/me/` — retorna dados do usuário logado (endpoint protegido, exemplo de como proteger as próximas telas).
 
+## Novidades: tempo real, GPS e nuvem
+
+- **Painel ao vivo (WebSocket):** o acompanhamento atualiza sozinho assim que uma urna é confirmada ou uma
+  ocorrência é registrada; se a conexão cair, volta a atualizar a cada 15 s. Endereço: `/ws/painel/` (exige login).
+- **GPS das rotas, local mais próximo e SMS:** veja [`docs/GPS_E_SMS.md`](docs/GPS_E_SMS.md).
+- **Nuvem (staging/produção):** veja [`docs/NUVEM.md`](docs/NUVEM.md).
+- **Servidor:** agora ASGI (`daphne`). Em desenvolvimento, `python manage.py runserver` já serve HTTP e WebSocket.
+- **Testes e CI:** `python manage.py test` (93 testes); o GitHub Actions roda testes, build do front e checagens.
+
 ## Próximos passos sugeridos
 
 - Criar app `urnas` no backend com os models: Municipio, LocalDeVotacao, Secao, Urna, Entrega, Ocorrencia.

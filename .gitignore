@@ -1,15 +1,37 @@
-__pycache__/
-*.pyc
-db.sqlite3
+# Segredos e configuração local — NUNCA versionar
+.env
+.env.*
+!.env.example
+!.env.prod.example
+*.pem
+*.key
+
+# Bancos de dados e backups (contêm dados reais)
+*.sqlite3
+*.sqlite3-journal
+*.db
+backups/
+dados/
+
+# Python
 venv/
+.venv/
+__pycache__/
+*.py[cod]
+staticfiles/
+
+# Node / front-end
 node_modules/
 frontend/dist/
-vite.log
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
 
-# Segredos e dados de produção
-/.env
-staticfiles/
-backups/
-
-*.sqlite3
+# Editor / sistema
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

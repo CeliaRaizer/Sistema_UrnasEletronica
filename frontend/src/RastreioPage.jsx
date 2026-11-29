@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from "react";
+import { enviarPosicao } from "./api";
+import JusticaEleitoralLogo from "./JusticaEleitoralLogo";
+import MapaRotas from "./MapaRotas";
+import "./confirmacao.css";
+
+const INTERVALO_MS = 15000;   // no máx. uma posição a cada 15 s (poupa bateria e dados)
+
+export default function RastreioPage() {
+  const codigo = window.location.pathname.split("/")[2] || "";
+  const [ativo, setAtivo] = useState(false);
+  const [estado, setEstado] = useState(null);   // última resposta do servidor
+  const [erro, setErro] = useState("");
+  const [ultimoEnvio, setUltimoEnvio] = useState(null);
+  const [pos, setPos] = useState(null);         // posição atual deste celular, para o mapa
+  const ultima = useRef({ t: 0 });
+  const wake = useRef(null);
+
+  useEffect(() => {
+    if (!ativo) return undefined;
+    if (!navigator.geolocation) { setErro("Este aparelho não oferece GPS ao navegador."); setAtivo(false); return undefined; }
+
+    // Mantém a tela ligada: navegadores pausam o GPS de páginas em segundo plano ou com tela apagada.
+    navigator.wakeLock?.request("screen").then((w) => { wake.current = w; }).catch(() => {});
+
+    const id = navigator.geolocation.watchPosition(
+      async (p) => {
+        if (Date.now() - ultima.current.t < INTERVALO_MS) return;
+        ultima.current.t = Date.now();
+        try {
+          const r = await enviarPosicao(codigo, {
+            latitude: p.coords.latitude, longitude: p.coords.longitude, precisao: p.coords.accuracy,
+          });
+          setEstado(r); setErro(""); setUltimoEnvio(new Date());
+          setPos({ latitude: p.coords.latitude, longitude: p.coords.longitude, precisao_m: p.coords.accuracy });
+        } catch (e) { setErro(e.message); }
+      },
+      (e) => {
+        setErro(e.code === 1 ? "Permissão de localização negada. Libere nas configurações do navegador." : "Não foi possível obter a localização.");
+        if (e.code === 1) setAtivo(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
+    );
+    return () => { navigator.geolocation.clearWatch(id); wake.current?.release?.(); };
+  }, [ativo, codigo]);
+
+  const p = estado?.proximo;
+  return (
+    <div className="conf">
+      <header className="conf-topo">
+        <JusticaEleitoralLogo size={40} />
+        <div><strong>Rota em andamento</strong><span>Justiça Eleitoral</span></div>
+      </header>
+
+      <main className="conf-corpo">
+        {erro && <div className="conf-aviso conf-erro" role="alert">{erro}</div>}
+
+        {!ativo ? (
+          <section className="conf-cartao">
+            <h1>Compartilhar localização</h1>
+            <p>
+              Ao tocar em <strong>Iniciar</strong>, este celular envia a sua localização ao Cartório Eleitoral
+              <strong> apenas enquanto esta página estiver aberta</strong>, para acompanhar a entrega das urnas e
+              avisar os locais de votação. Só a última posição fica guardada. Toque em <em>Parar</em> a qualquer
+              momento.
+            </p>
+            <button className="conf-pri" onClick={() => { setErro(""); setAtivo(true); }}>Iniciar compartilhamento</button>
+          </section>
+        ) : (
+          <>
+            <div className="conf-aviso conf-ok" role="status">
+              ● Compartilhando localização{ultimoEnvio ? ` (última: ${ultimoEnvio.toLocaleTimeString("pt-BR")})` : "…"}
+              <br />Mantenha esta tela aberta e ligada.
+            </div>
+
+            {p ? (
+              <section className="conf-cartao">
+                <h2>Próximo local</h2>
+                <div className="conf-local">
+                  <div>
+                    <strong>{p.local}</strong>
+                    <span>{p.municipio}</span>
+                  </div>
+                </div>
+                <p>
+                  <strong>≈ {p.km_estrada} km</strong> · chegada em cerca de <strong>{p.eta_min} min</strong>
+                  <br /><span style={{ fontSize: 13, color: "#666" }}>
+                    {p.fonte === "ruas" ? "distância pelas ruas" : "estimativa por estrada; use Navegar para a rota exata"}
+                  </span>
+                  <br />{estado.restantes} local(is) pendente(s) nesta rota.
+                </p>
+                <a className="conf-pri" style={{ textAlign: "center", textDecoration: "none", display: "block", lineHeight: "26px" }}
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}&travelmode=driving`}
+                  target="_blank" rel="noreferrer">Navegar até este local</a>
+              </section>
+            ) : estado ? (
+              <section className="conf-cartao"><p>Nenhum local pendente com localização cadastrada. Bom trabalho!</p></section>
+            ) : null}
+
+            {pos && (
+              <MapaRotas altura={320} legenda={false}
+                rotas={[{ rota: 0, rotulo: "Você", posicao: pos, pendentes: estado?.pendentes || [] }]} />
+            )}
+
+            <button className="conf-sec" onClick={() => setAtivo(false)}>Parar</button>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

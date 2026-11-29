@@ -1,0 +1,92 @@
+"""GPS das rotas: link do motorista, recebimento de posição e avaliação do local mais próximo."""
+from django.shortcuts import get_object_or_404
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from . import geo, rastreio
+from .models import Rota
+from .views_urnas import PublicoView, erro
+
+
+class LinkRastreioView(APIView):
+    """POST /api/rotas/<n>/rastreio/ { renovar? } -- gera (ou renova) o link que o motorista abre no celular."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, numero):
+        rota = get_object_or_404(Rota, numero=numero)
+        renovar = str(request.data.get("renovar")).lower() in ("true", "1")
+        token = rota.garantir_token(renovar=renovar)
+        return Response({"rota": rota.numero, "token": token, "caminho": f"/rastreio/{token}"})
+
+
+class PosicaoView(PublicoView):
+    """
+    POST /api/rastreio/<token>/posicao/ { latitude, longitude, precisao? }
+    Chamado pelo celular do motorista (sem login: o token do link é a credencial).
+    Responde com o próximo local e o tempo estimado, para o motorista ver na própria tela.
+    """
+    def post(self, request, token):
+        rota = Rota.objects.filter(token_rastreio=token).first() if len(token) >= 20 else None
+        if rota is None:
+            return erro("Link de rastreio inválido ou expirado.", 404)
+        lat, lng = request.data.get("latitude"), request.data.get("longitude")
+        if not geo.coordenadas_validas(lat, lng):
+            return erro("Posição inválida.")
+        try:
+            precisao = float(request.data.get("precisao")) if request.data.get("precisao") is not None else None
+        except (TypeError, ValueError):
+            precisao = None
+        resumo = rastreio.registrar_posicao(rota, float(lat), float(lng), precisao)
+        return Response({"rota": rota.numero, **resumo})
+
+
+class RastreioPainelView(APIView):
+    """GET /api/rastreio/ -- onde cada rota está agora e qual o próximo local (para o painel do cartório)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        resposta = []
+        for rota in Rota.objects.select_related("posicao"):
+            pos = getattr(rota, "posicao", None)
+            item = {"rota": rota.numero, "responsavel": rota.responsavel, "placa": rota.placa,
+                    "rastreando": bool(rota.token_rastreio), "posicao": None, "proximo": None, "pendentes": []}
+            if pos:
+                item["posicao"] = {"latitude": pos.latitude, "longitude": pos.longitude,
+                                   "precisao_m": pos.precisao_m, "atualizado_em": pos.atualizado_em}
+                # todos os locais pendentes com coordenada (do mais perto ao mais longe): alimentam o mapa
+                item["pendentes"] = rastreio.avaliar(rota, pos.latitude, pos.longitude)
+                item["proximo"] = rastreio.proximo_local(rota, pos.latitude, pos.longitude, itens=item["pendentes"])
+            resposta.append(item)
+        return Response(resposta)
+
+
+class AvaliarRotaView(APIView):
+    """
+    GET /api/rotas/<n>/avaliar/?lat=&lng= -- avalia a rota a partir de um ponto (ou da última posição GPS):
+    locais pendentes por proximidade, com distância e tempo estimado, e a ordem sugerida de visita.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, numero):
+        rota = get_object_or_404(Rota.objects.select_related("posicao"), numero=numero)
+        lat, lng = request.query_params.get("lat"), request.query_params.get("lng")
+        if lat is None and lng is None and hasattr(rota, "posicao"):
+            lat, lng = rota.posicao.latitude, rota.posicao.longitude
+        if not geo.coordenadas_validas(lat, lng):
+            return erro("Informe lat e lng (ou aguarde a primeira posição GPS da rota).")
+        lat, lng = float(lat), float(lng)
+        itens = rastreio.avaliar(rota, lat, lng)
+        pendentes = rastreio.locais_pendentes(rota)
+        sem_coord = [l.nome for l in pendentes if not geo.coordenadas_validas(l.latitude, l.longitude)]
+        ordem = geo.ordenar_por_proximidade((lat, lng), [(i["local_id"], (i["latitude"], i["longitude"])) for i in itens])
+        por_id = {i["local_id"]: i for i in itens}
+        return Response({
+            "rota": rota.numero,
+            "origem": {"latitude": lat, "longitude": lng},
+            "proximo": itens[0] if itens else None,
+            "por_proximidade": itens,
+            "ordem_sugerida": [por_id[i]["local"] for i in ordem],
+            "sem_coordenadas": sem_coord,
+            "aviso": ("Alguns locais não têm coordenadas; rode 'manage.py geocodificar_locais'." if sem_coord else ""),
+        })

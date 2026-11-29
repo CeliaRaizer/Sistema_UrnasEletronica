@@ -45,6 +45,7 @@ CSRF_TRUSTED_ORIGINS = _lista('DJANGO_CSRF_TRUSTED_ORIGINS')
 # Application definition
 
 INSTALLED_APPS = [
+    'daphne',  # servidor ASGI (HTTP + WebSocket); deve ser o primeiro
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -54,6 +55,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework.authtoken',
     'corsheaders',
+    'channels',
     'api',
 ]
 
@@ -87,17 +89,43 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'sistema_urnas.wsgi.application'
+ASGI_APPLICATION = 'sistema_urnas.asgi.application'
 
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.environ.get('DJANGO_DB_PATH', BASE_DIR / 'db.sqlite3'),  # no Docker fica num volume
+def _banco_por_url(url):
+    """DATABASE_URL=postgres://usuario:senha@host:5432/nome  ->  configuração do Django (sem dependência extra)."""
+    from urllib.parse import unquote, urlparse
+    u = urlparse(url)
+    if u.scheme not in ('postgres', 'postgresql'):
+        raise ImproperlyConfigured('DATABASE_URL: só há suporte a postgres:// (ou deixe vazio para SQLite).')
+    return {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': u.path.lstrip('/'), 'USER': unquote(u.username or ''), 'PASSWORD': unquote(u.password or ''),
+        'HOST': u.hostname or '', 'PORT': u.port or '',
+        'CONN_MAX_AGE': 60,
     }
-}
+
+
+if os.environ.get('DATABASE_URL'):
+    DATABASES = {'default': _banco_por_url(os.environ['DATABASE_URL'])}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': os.environ.get('DJANGO_DB_PATH', BASE_DIR / 'db.sqlite3'),  # no Docker fica num volume
+        }
+    }
+
+# Tempo real (WebSocket). Com REDIS_URL, vários processos/servidores compartilham os eventos;
+# sem ele, usa memória (suficiente para UM processo, que é o caso do desenvolvimento).
+if os.environ.get('REDIS_URL'):
+    CHANNEL_LAYERS = {'default': {'BACKEND': 'channels_redis.core.RedisChannelLayer',
+                                  'CONFIG': {'hosts': [os.environ['REDIS_URL']]}}}
+else:
+    CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
 
 
 # Password validation
@@ -142,10 +170,22 @@ FRONTEND_DIST = Path(os.environ.get('FRONTEND_DIST', BASE_DIR / 'frontend' / 'di
 if (FRONTEND_DIST / 'index.html').exists():
     WHITENOISE_ROOT = FRONTEND_DIST
 
+# O iPhone exige o tipo correto do manifesto (o padrão do servidor seria 'application/octet-stream').
+WHITENOISE_MIMETYPES = {'.webmanifest': 'application/manifest+json'}
+
 # Atrás de nginx / túnel https: confia no aviso de que a conexão original era https.
 if os.environ.get('DJANGO_BEHIND_PROXY', '0') == '1':
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     USE_X_FORWARDED_HOST = True
+
+# Endurecimento para produção (DEBUG=0): cookies só por https, HSTS e demais cabeçalhos.
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600'))  # suba para 31536000 após validar
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SSL_REDIRECT', '0') == '1'  # normalmente quem redireciona é o proxy
 
 # Django REST Framework
 REST_FRAMEWORK = {
@@ -163,7 +203,7 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:5173',   # Vite (React) em desenvolvimento
     'http://127.0.0.1:5173',
-]
+] + _lista('DJANGO_CORS_ORIGINS')  # em produção o site e a API ficam na mesma origem, normalmente vazio
 
 
 # Email

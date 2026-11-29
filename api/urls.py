@@ -1,11 +1,13 @@
 from django.urls import path
-from . import views, views_urnas as v
+from . import views, views_push as p, views_rastreio as r, views_urnas as v
 
 urlpatterns = [
     # autenticação
     path("login/", views.LoginAPIView.as_view(), name="api-login"),
     path("logout/", views.LogoutAPIView.as_view(), name="api-logout"),
     path("me/", views.MeAPIView.as_view(), name="api-me"),
+    path("push/config/", p.PushConfigView.as_view()),
+    path("push/subscriptions/", p.PushSubscriptionView.as_view()),
     # campo (sem login)
     path("locais/", v.LocaisView.as_view()),
     path("urnas/consulta/", v.ConsultaUrnaView.as_view()),
@@ -26,4 +28,9 @@ urlpatterns = [
     path("importar-presidentes/", v.ImportarPresidentesView.as_view()),
     path("secoes/", v.SecoesView.as_view()),
     path("urnas/associar/", v.AssociarUrnaView.as_view()),
+    # GPS e rastreio
+    path("rotas/<int:numero>/rastreio/", r.LinkRastreioView.as_view()),
+    path("rotas/<int:numero>/avaliar/", r.AvaliarRotaView.as_view()),
+    path("rastreio/", r.RastreioPainelView.as_view()),
+    path("rastreio/<str:token>/posicao/", r.PosicaoView.as_view()),
 ]

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getLocais, getPainel } from "./api";
+import useTempoReal from "./useTempoReal";
 
 const STATUS = {
   entregue: "Entregue",
@@ -36,12 +37,22 @@ export default function AcompanhamentoView({ token, onIrImportar }) {
       .catch((e) => setErro(e.message));
   }, [token, filtros]);
 
-  // Carrega ao abrir/filtrar e atualiza sozinho a cada 15 s (acompanhamento em tempo real)
+  // Tempo real: o servidor avisa por WebSocket e o painel recarrega (com pequena espera para juntar
+  // várias mudanças seguidas). Se o WebSocket cair, volta ao recarregamento a cada 15 s.
+  const espera = useRef(null);
+  const aoEvento = useCallback((e) => {
+    if (e.tipo === "posicao") return;                 // posição GPS não altera esta tela
+    clearTimeout(espera.current);
+    espera.current = setTimeout(carregar, 300);
+  }, [carregar]);
+  const aoVivo = useTempoReal(token, aoEvento);
+
   useEffect(() => {
     carregar();
-    const t = setInterval(carregar, 15000);
+    // ao vivo: só uma verificação de segurança por minuto; sem conexão: a cada 15 s
+    const t = setInterval(carregar, aoVivo ? 60000 : 15000);
     return () => clearInterval(t);
-  }, [carregar]);
+  }, [carregar, aoVivo]);
 
   const locais = municipios.find((m) => String(m.id) === filtros.municipio)?.locais || [];
   const mudar = (campo) => (e) =>
@@ -60,6 +71,9 @@ export default function AcompanhamentoView({ token, onIrImportar }) {
       <header className="cabecalho">
         <h1>Acompanhamento das entregas</h1>
         <div className="atualizacao">
+          <span className={`ao-vivo ${aoVivo ? "ligado" : ""}`} title={aoVivo ? "Recebendo atualizações em tempo real" : "Tempo real indisponível: atualizando a cada 15 s"}>
+            {aoVivo ? "● Ao vivo" : "○ Atualização periódica"}
+          </span>
           {atualizadoEm && <span>Atualizado às {atualizadoEm.toLocaleTimeString("pt-BR")}</span>}
           <button className="botao-sec" onClick={carregar}>Atualizar agora</button>
         </div>

@@ -150,3 +150,29 @@ export const excluirLocal = (token, id, confirmacao) =>
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ confirmacao }),
   });
+
+/* GPS / rastreio das rotas */
+export const getRastreio = (token) => chamar(token, "/rastreio/");
+export const gerarLinkRastreio = (token, numero, renovar = false) =>
+  chamar(token, `/rotas/${numero}/rastreio/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ renovar }),
+  });
+export const avaliarRota = (token, numero) => chamar(token, `/rotas/${numero}/avaliar/`);
+export const enviarPosicao = (tokenRastreio, corpo) =>
+  enviarJson(`/rastreio/${encodeURIComponent(tokenRastreio)}/posicao/`, corpo);
+
+export const getPushConfig = (token) => chamar(token, "/push/config/");
+export const salvarPush = (token, inscricao) =>
+  chamar(token, "/push/subscriptions/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(inscricao),
+  });
+export const removerPush = (token, endpoint) =>
+  chamar(token, "/push/subscriptions/", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint }),
+  });

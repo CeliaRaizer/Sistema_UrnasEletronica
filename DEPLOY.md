@@ -1,10 +1,12 @@
 # Hospedagem: celular, Docker e nginx
 
+> **Nuvem (staging/produção com HTTPS, Postgres e backup): veja [`docs/NUVEM.md`](docs/NUVEM.md).**
+
 O sistema é um Django (API + `/admin/`) mais um site React. Em produção:
 
 ```
 celular ──https──▶ nginx ──▶ site React (arquivos estáticos)
-                      └────▶ gunicorn/Django  (/api, /admin)  ──▶ banco SQLite (volume /dados)
+                      └────▶ daphne/Django ASGI  (/api, /admin, /ws)  ──▶ banco SQLite (volume /dados)
 ```
 
 ## Qual caminho escolher
@@ -58,7 +60,7 @@ docker compose restart web
 
 ## B. PythonAnywhere (grátis, sem Docker)
 
-> Este caminho **não foi testado** aqui (não há acesso à plataforma). O Django em modo de produção foi testado com gunicorn; os passos abaixo seguem o fluxo padrão da PythonAnywhere. Confira os limites atuais da conta gratuita na página deles (há restrições e a hospedagem precisa ser renovada periodicamente).
+> Este caminho **não foi testado** aqui (não há acesso à plataforma). O Django em modo de produção foi testado com gunicorn (antes da versão com WebSocket); **na PythonAnywhere o WebSocket não funciona** (só WSGI): o painel cai automaticamente para atualização a cada 15 s; os passos abaixo seguem o fluxo padrão da PythonAnywhere. Confira os limites atuais da conta gratuita na página deles (há restrições e a hospedagem precisa ser renovada periodicamente).
 
 1. Crie uma conta gratuita em pythonanywhere.com (seu endereço será `USUARIO.pythonanywhere.com`).
 2. No seu computador, compile o site: na pasta `frontend`, `npm run build`. Compacte a pasta `dist` em um `.zip`.
@@ -116,4 +118,4 @@ docker compose restart web
 
 ## O que foi testado
 
-Fora do Docker (que não existe no ambiente de desenvolvimento usado): Django em produção com gunicorn e **o `frontend/nginx.conf` real do projeto** na frente. Testados: site, `/confirmar`, API, `/admin/` e CSS, cache, login do admin como se viesse de um túnel https, criação automática do administrador e upload da planilha. **Não testados:** `docker build`/`docker compose` em si e a PythonAnywhere. Se o primeiro `docker compose up --build` mostrar algum erro, envie a mensagem para ajuste.
+Fora do Docker (que não existe no ambiente de desenvolvimento usado): Django em produção (na época com gunicorn; hoje daphne, ver `docs/NUVEM.md`) e **o `frontend/nginx.conf` real do projeto** na frente. Testados: site, `/confirmar`, API, `/admin/` e CSS, cache, login do admin como se viesse de um túnel https, criação automática do administrador e upload da planilha. **Não testados:** `docker build`/`docker compose` em si e a PythonAnywhere. Se o primeiro `docker compose up --build` mostrar algum erro, envie a mensagem para ajuste.
