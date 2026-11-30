@@ -36,7 +36,7 @@ export default function PainelPage({ usuario, token, onLogout }) {
               key={a.id}
               className={`menu-item ${aba === a.id ? "ativo" : ""}`}
               aria-current={aba === a.id ? "page" : undefined}
-              onClick={() => setAba(a.id)}
+              onClick={(ev) => { setAba(a.id); ev.currentTarget.scrollIntoView?.({ inline: "center", block: "nearest", behavior: "smooth" }); }}
             >
               {a.rotulo}
             </button>

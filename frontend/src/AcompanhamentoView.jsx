@@ -140,8 +140,8 @@ export default function AcompanhamentoView({ token, onIrImportar }) {
         </div>
       ) : (
         dados && (
-          <div className="tabela-rolagem">
-            <table>
+          <div className="tabela-rolagem cartoes">
+            <table className="tabela-cartoes">
               <thead>
                 <tr>
                   <th>Patrimônio</th><th>Local de votação</th><th>Seção</th><th>Rota</th>
@@ -150,31 +150,31 @@ export default function AcompanhamentoView({ token, onIrImportar }) {
               </thead>
               <tbody>
                 {dados.entregas.map((e) => (
-                  <tr key={e.patrimonio}>
-                    <td className="mono">{e.patrimonio}</td>
-                    <td>
+                  <tr key={e.patrimonio} className={`linha-${e.status}`}>
+                    <td className="mono c-pat">{e.patrimonio}</td>
+                    <td className="c-local">
                       {e.local ? e.local.nome : <em>Contingência</em>}
                       <small>{e.municipio}</small>
                       {e.presidente && (
                         <small>Presidente: {e.presidente}{e.presidente_telefone && ` · ${e.presidente_telefone}`}</small>
                       )}
                     </td>
-                    <td>{e.secao ? `${e.secao} (zona ${e.zona})` : "—"}</td>
-                    <td>{e.rota ?? "—"}</td>
-                    <td>
+                    <td className="c-secao" data-label="Seção">{e.secao ? `${e.secao} (zona ${e.zona})` : "—"}</td>
+                    <td className="c-rota" data-label="Rota">{e.rota ?? "—"}</td>
+                    <td className={`c-prev ${e.hora_prevista ? "" : "sem-dado"}`} data-label="Previsto">
                       {e.hora_prevista ? `${diaMes(e.data_entrega)} ${e.hora_prevista}`.trim() : "—"}
                       {e.hora_saida && <small>saída {e.data_entrega ? `${diaMes(e.data_entrega)} ` : ""}{e.hora_saida}</small>}
                     </td>
-                    <td>
+                    <td className={`c-dist ${e.responsavel_distribuicao ? "" : "sem-dado"}`} data-label="Distribuição">
                       {e.responsavel_distribuicao || "—"}
                       {e.placa && <small>Placa {e.placa}</small>}
                     </td>
-                    <td>
+                    <td className={`c-rec ${e.recebido_por ? "" : "sem-dado"}`} data-label="Recebimento">
                       {e.recebido_por || "—"}
                       {e.confirmado_em && <small>{formatarData(e.confirmado_em)}</small>}
                       {e.atraso_min > 0 && <small className="atraso">{e.atraso_min} min após o previsto</small>}
                     </td>
-                    <td>
+                    <td className="c-sit">
                       <span className={`selo selo-${e.status}`}>{STATUS[e.status] || "—"}</span>
                       {e.ocorrencias > 0 && <small>{e.ocorrencias} ocorrência(s)</small>}
                     </td>

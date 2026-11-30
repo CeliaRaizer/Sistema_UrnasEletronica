@@ -75,15 +75,6 @@ td small{ display: block; color: #777; font-size: 12.5px; margin-top: 2px; }
 .resultado p{ margin: 0 0 14px; font-size: 14.5px; }
 .resultado .tabela-rolagem{ margin-bottom: 16px; }
 
-@media (max-width: 820px){
-  .app{ grid-template-columns: 1fr; }
-  .menu{ position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 14px; }
-  .menu nav{ flex-direction: row; order: 3; width: 100%; }
-  .menu-item{ border-left: none; border-bottom: 3px solid transparent; }
-  .menu-item.ativo{ border-bottom-color: var(--dourado); }
-  .menu-usuario{ margin: 0 0 0 auto; gap: 12px; }
-  .conteudo{ padding: 20px 14px 40px; }
-}
 @media (prefers-reduced-motion: reduce){ .barra span{ transition: none; } }
 
 /* ajustes: no menu só o símbolo (o texto do logo é do login); campos sem negrito herdado */
@@ -232,3 +223,214 @@ td small{ display: block; color: #777; font-size: 12.5px; margin-top: 2px; }
 .ao-vivo.ligado{ color: #1E7B34; }
 .ajuda{ font-size: 13px; color: #666; max-width: 70ch; }
 .caixa-link{ background: #fff; border: 1px solid #D9D9D4; padding: 12px 16px; margin-top: 16px; }
+
+
+/* ======================================================================
+   Identidade visual
+   Azul institucional (o azul do globo do logo, escurecido para dar contraste), dourado como único acento
+   e verde só para "entregue". Todos os pares texto/fundo têm contraste mínimo de 4,5:1.
+   ====================================================================== */
+:root{
+  --azul: #243A73;
+  --azul-profundo: #1A2A57;
+  --azul-vivo: #31478A;
+  --azul-tinta: #E8ECF7;
+  --papel: #F3F5FA;
+  --linha: #DCE1EE;
+  --texto: #1B2233;
+  --legenda: #5C6478;
+  --ok: #1F7A4D;
+  --ok-fundo: #DDF0E5;
+  --ok-texto: #14533A;
+  --pendencia: #B23B2E;
+}
+
+.app{ background: var(--papel); color: var(--texto); }
+.menu{ background: var(--azul); }
+.menu-item, .menu-usuario, .push-mensagem{ color: #C9D2EE; }
+.menu-item:hover{ color: #fff; background: rgba(255,255,255,.08); }
+.menu-item.ativo{ color: #fff; background: var(--azul-vivo); border-left-color: var(--dourado); }
+.menu-usuario button{ border-color: rgba(255,255,255,.4); border-radius: 4px; }
+.menu-usuario button:hover{ background: rgba(255,255,255,.1); }
+
+.cabecalho h1{ color: var(--azul-profundo); }
+.botao-pri, .botao-sec{ border-radius: 4px; }
+.botao-pri{ background: var(--azul); border-color: var(--azul); }
+.botao-pri:hover{ background: var(--azul-profundo); }
+.botao-sec{ border-color: #B8C0D6; color: var(--azul-profundo); }
+.botao-sec:hover{ background: var(--azul-tinta); }
+.app select, .app input[type=file], .filtros input[type=search], .form-edicao input{ border-color: #B8C0D6; border-radius: 4px; }
+.carga-seção{ background: var(--azul); }
+
+/* Foco visível: escuro nos campos claros, dourado só no menu azul */
+.conteudo button:focus-visible, .conteudo select:focus-visible, .conteudo input:focus-visible,
+.conteudo summary:focus-visible, .conteudo a:focus-visible{ outline: 3px solid var(--azul-vivo); outline-offset: 2px; }
+
+/* Cartões e tabelas */
+.resumo, .tabela-rolagem, .local, .rota, .link-conf, .caixa-link{ border-color: var(--linha); }
+.resumo, .tabela-rolagem, .local, .rota, .link-conf, .caixa-link, .importar, .resultado, .carga, .vazio{ border-radius: 6px; }
+th{ background: var(--azul-tinta); color: var(--azul-profundo); }
+td, th{ border-bottom-color: var(--linha); }
+td small, .local-end, .rota-num{ color: var(--legenda); }
+
+/* Resumo: o número leva a cor do status */
+.resumo-numeros .n-entregue strong{ color: var(--ok); }
+.resumo-numeros .n-pendencia strong{ color: var(--pendencia); }
+.barra{ border-radius: 999px; height: 12px; background: var(--linha); }
+.b-entregue{ background: var(--ok); }
+.b-pendencia{ background: var(--pendencia); }
+
+/* Selos de situação */
+.selo{ border-radius: 999px; padding: 3px 11px; }
+.selo-entregue{ background: var(--ok-fundo); color: var(--ok-texto); }
+.selo-em_transito{ background: #FBF1D6; color: #7A5609; }
+.selo-pendencia{ background: #F8DEDA; color: #8E2A1F; }
+.selo-aguardando{ background: #E9ECF2; color: #44495A; }
+
+/* A borda esquerda de cada linha/cartão mostra a situação */
+.tabela-cartoes tbody td:first-child{ border-left: 4px solid transparent; }
+.tabela-cartoes tr.linha-entregue td:first-child{ border-left-color: var(--ok); }
+.tabela-cartoes tr.linha-em_transito td:first-child{ border-left-color: var(--dourado); }
+.tabela-cartoes tr.linha-pendencia td:first-child{ border-left-color: var(--pendencia); }
+.tabela-cartoes tr.linha-aguardando td:first-child{ border-left-color: #8D93A5; }
+.c-local{ min-width: 220px; }
+
+/* ======================================================================
+   Celular e tablet em pé
+   ====================================================================== */
+@media (max-width: 820px){
+  /* a coluna da página não pode crescer com o conteúdo (era isso que deixava a página mais larga que a tela) */
+  .app{ grid-template-columns: minmax(0, 1fr); }
+
+  /* Barra do topo: marca e usuário na primeira linha, abas que rolam de lado na segunda */
+  .menu{
+    position: static; height: auto; min-width: 0; padding: 10px 12px 0; gap: 4px 12px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "marca usuario" "nav nav" "push push"; align-items: center;
+  }
+  .menu-marca{ grid-area: marca; min-width: 0; padding: 0; }
+  .menu-marca .logo-bloco svg{ width: 36px; height: 36px; }
+  .menu-marca span{ font-size: 15px; }
+  .menu-usuario{ grid-area: usuario; margin: 0; gap: 10px; padding: 0; }
+
+  .menu nav{
+    grid-area: nav; display: flex; flex-direction: row; gap: 2px; min-width: 0;
+    margin: 0 -12px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .menu nav::-webkit-scrollbar{ display: none; }
+  .menu-item{ flex: none; white-space: nowrap; padding: 12px 14px; border-left: none; border-bottom: 3px solid transparent; }
+  .menu-item.ativo{ background: transparent; border-bottom-color: var(--dourado); }
+
+  .push-controle{ grid-area: push; margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 2px 0 10px; }
+  .push-controle .menu-item{ padding: 5px 12px; font-size: 13px; border: 1px solid rgba(255,255,255,.4); border-radius: 999px; }
+  .push-mensagem{ padding: 0; }
+
+  .conteudo{ padding: 16px 12px 40px; }
+  .cabecalho{ margin-bottom: 14px; }
+  .cabecalho h1{ font-size: 20px; }
+  .atualizacao{ flex-wrap: wrap; gap: 6px 12px; }
+
+  /* Resumo em 2 colunas, cada número com a cor do status na borda */
+  .resumo{ padding: 14px; }
+  .resumo-numeros{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .resumo-numeros > div{ display: flex; flex-direction: column; padding-left: 10px; border-left: 3px solid var(--linha); font-size: 13px; }
+  .resumo-numeros strong{ font-size: 28px; line-height: 1.1; margin: 0; }
+  .resumo-numeros .n-entregue{ border-left-color: var(--ok); }
+  .resumo-numeros .n-transito{ border-left-color: var(--dourado); }
+  .resumo-numeros .n-aguardando{ border-left-color: #8D93A5; }
+  .resumo-numeros .n-pendencia{ border-left-color: var(--pendencia); }
+
+  /* Filtros em 2 colunas; 16px nos campos evita o zoom automático do iPhone ao tocar */
+  .filtros{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .filtros label{ min-width: 0; }
+  .filtros label:has(input[type=search]){ grid-column: 1 / -1; }
+  .filtros-limpar{ grid-column: 1 / -1; align-self: stretch; }
+  .app select, .app input[type=file], .filtros input[type=search], .form-edicao input, .carga-form input{ min-width: 0; width: 100%; font-size: 16px; }
+
+  /* Tabela -> cartões. O thead continua existindo para leitores de tela. */
+  .tabela-rolagem.cartoes{ border: none; background: transparent; overflow: visible; border-radius: 0; }
+  .tabela-cartoes, .tabela-cartoes tbody{ display: block; }
+  .tabela-cartoes thead{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tabela-cartoes tr{
+    background: #fff; border: 1px solid var(--linha); border-left: 5px solid var(--linha);
+    border-radius: 6px; padding: 12px 14px; margin-bottom: 10px;
+  }
+  .tabela-cartoes tr.linha-entregue{ border-left-color: var(--ok); }
+  .tabela-cartoes tr.linha-em_transito{ border-left-color: var(--dourado); }
+  .tabela-cartoes tr.linha-pendencia{ border-left-color: var(--pendencia); }
+  .tabela-cartoes tr.linha-aguardando{ border-left-color: #8D93A5; }
+  .tabela-cartoes td, .tabela-cartoes tbody td:first-child{ display: block; padding: 0; border: none; min-width: 0; }
+  .c-local{ min-width: 0; }
+
+  /* Acompanhamento: patrimônio e situação no topo, depois o local e os detalhes */
+  .tabela-cartoes:not(.simples) tr{
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px;
+    grid-template-areas: "pat sit" "local local" "secao rota" "prev prev" "dist dist" "rec rec";
+  }
+  .c-pat{ grid-area: pat; font-size: 22px; line-height: 1.1; align-self: center; }
+  .c-sit{ grid-area: sit; text-align: right; align-self: center; }
+  .c-sit small{ margin-top: 4px; }
+  .c-local{ grid-area: local; font-weight: 600; line-height: 1.3; }
+  .c-local small{ font-weight: 400; }
+  .c-secao{ grid-area: secao; }
+  .c-rota{ grid-area: rota; text-align: right; }
+  .c-prev{ grid-area: prev; }
+  .c-dist{ grid-area: dist; }
+  .c-rec{ grid-area: rec; }
+  .sem-dado{ display: none !important; }
+  .tabela-cartoes:not(.simples) td[data-label]::before{ content: attr(data-label) " "; color: var(--legenda); font-weight: 600; font-size: 12.5px; }
+  .tabela-cartoes:not(.simples) td[data-label] small{ display: inline; margin-left: 6px; }
+
+  /* Rotas em campo: uma linha "rótulo — valor" por campo */
+  .tabela-cartoes.simples td{ display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--azul-tinta); }
+  .tabela-cartoes.simples td:last-child{ border-bottom: none; }
+  .tabela-cartoes.simples td::before{ content: attr(data-label); flex: none; max-width: 42%; color: var(--legenda); font-weight: 600; font-size: 12.5px; }
+  .tabela-cartoes.simples td > *{ text-align: right; }
+  .tabela-cartoes.simples td[data-label="Ações"]{ flex-wrap: wrap; justify-content: flex-start; padding-top: 12px; }
+  .tabela-cartoes.simples td[data-label="Ações"]::before{ display: none; }
+  .tabela-cartoes.simples td[colspan]{ display: block; }
+  .tabela-cartoes.simples td[colspan]::before{ display: none; }
+  .tabela-cartoes.simples td[data-label="Ações"] .botao-sec{ flex: 1 1 auto; }
+
+  /* Tabelas que continuam rolando de lado (importação, rotas, cadastro): a rolagem fica dentro delas */
+  .tabela-rolagem{ max-width: 100%; }
+}
+@media (max-width: 380px){
+  .resumo-numeros strong{ font-size: 24px; }
+  .filtros{ grid-template-columns: 1fr; }
+}
+
+/* Logo sobre selo branco: o azul do globo não se perde no azul do menu */
+.menu-marca .logo-bloco{ background: #fff; border-radius: 10px; padding: 5px; line-height: 0; }
+.menu-marca .logo-bloco svg{ width: 38px; height: 38px; }
+.c-secao{ white-space: nowrap; }
+@media (max-width: 820px){
+  .menu-marca .logo-bloco svg{ width: 30px; height: 30px; }
+  .resumo-numeros > div:first-child{ grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
+  .resumo-numeros > div:first-child strong{ font-size: 30px; }
+}
+
+/* No toque não existe "passar o mouse": sem isto, a última aba tocada fica com fundo de hover */
+@media (max-width: 820px){
+  .menu-item:hover{ background: transparent; }
+  .menu-item.ativo:hover{ background: transparent; }
+}
+
+/* Rotas em campo no celular: cada campo é "rótulo ... valor" dentro de um cartão separado */
+@media (max-width: 820px){
+  .tabela-cartoes.simples tr{ display: block; }
+  .tabela-cartoes.simples tbody td{ display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--azul-tinta); }
+  .tabela-cartoes.simples tbody td:last-child{ border-bottom: none; }
+  .tabela-cartoes.simples td .valor{ min-width: 0; text-align: right; overflow-wrap: anywhere; }
+  .tabela-cartoes.simples td[data-label="Ações"]{ padding-top: 12px; }
+  .tabela-cartoes.simples td[data-label="Ações"] .valor{ display: flex; flex-wrap: wrap; gap: 8px; width: 100%; text-align: left; }
+  .tabela-cartoes.simples td[data-label="Ações"] .botao-sec{ flex: 1 1 auto; text-align: center; }
+  .tabela-cartoes.simples td[colspan]{ display: block; }
+}
+
+/* Links na cor da identidade (contraste 10:1 sobre branco) */
+.conteudo a{ color: var(--azul-vivo); }
+.conteudo a:hover{ color: var(--azul-profundo); }
+
+/* Cabeçalho de cada rota na paleta azul (era cinza-quente) */
+.rota summary{ background: var(--azul-tinta); }

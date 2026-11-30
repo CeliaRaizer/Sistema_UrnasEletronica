@@ -71,7 +71,10 @@ export default function MapaRotas({ rotas, altura = 420, legenda = true }) {
           </p>
         </div>
       )}
-      {legenda && <p className="ajuda">● azul: onde a rota está agora (círculo = precisão do GPS) · ● dourado: local de votação com urnas pendentes · linha tracejada: próximo local.</p>}
+      {legenda && <p className="ajuda">
+          <span style={{ color: AZUL }}>●</span> azul: onde a rota está agora (círculo = precisão do GPS) ·{" "}
+          <span style={{ color: DOURADO }}>●</span> dourado: local de votação com urnas pendentes · linha tracejada: próximo local.
+        </p>}
     </div>
   );
 }

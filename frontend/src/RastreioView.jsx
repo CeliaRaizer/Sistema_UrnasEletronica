@@ -62,14 +62,15 @@ export default function RastreioView({ token }) {
 
       <MapaRotas rotas={rotas} />
 
-      <table className="tabela">
+      <div className="tabela-rolagem cartoes">
+      <table className="tabela tabela-cartoes simples">
         <thead><tr><th>Rota</th><th>Responsável</th><th>Última posição</th><th>Próximo local</th><th>Distância / chegada</th><th>Ações</th></tr></thead>
         <tbody>
           {rotas.map((r) => (
             <tr key={r.rota}>
-              <td>{r.rota}</td>
-              <td>{r.responsavel || "—"}{r.placa ? ` · ${r.placa}` : ""}</td>
-              <td>
+              <td data-label="Rota"><div className="valor">{r.rota}</div></td>
+              <td data-label="Responsável"><div className="valor">{r.responsavel || "—"}{r.placa ? ` · ${r.placa}` : ""}</div></td>
+              <td data-label="Última posição"><div className="valor">
                 {r.posicao ? (
                   <>
                     {hora(r.posicao.atualizado_em)}
@@ -78,26 +79,27 @@ export default function RastreioView({ token }) {
                     <a href={`https://www.google.com/maps?q=${r.posicao.latitude},${r.posicao.longitude}`} target="_blank" rel="noreferrer">Abrir no Google Maps</a>
                   </>
                 ) : r.rastreando ? "aguardando o motorista" : "sem link"}
-              </td>
-              <td>{r.proximo ? `${r.proximo.local} (${r.proximo.municipio})` : r.posicao ? "nada pendente" : "—"}</td>
-              <td>
+              </div></td>
+              <td data-label="Próximo local"><div className="valor">{r.proximo ? `${r.proximo.local} (${r.proximo.municipio})` : r.posicao ? "nada pendente" : "—"}</div></td>
+              <td data-label="Distância / chegada"><div className="valor">
                 {r.proximo ? (
                   <>
                     <strong>≈ {r.proximo.km_estrada} km</strong> · ~{r.proximo.eta_min} min
                     <br /><span className="ajuda">{r.proximo.fonte === "ruas" ? "pelas ruas" : "estimativa por estrada"} · {r.proximo.distancia_km} km em linha reta</span>
                   </>
                 ) : "—"}
-              </td>
-              <td>
+              </div></td>
+              <td data-label="Ações"><div className="valor">
                 <button className="botao-sec" onClick={() => gerar(r.rota, false)}>{r.rastreando ? "Ver link" : "Gerar link"}</button>{" "}
                 {r.rastreando && <button className="botao-sec" onClick={() => gerar(r.rota, true)}>Renovar</button>}{" "}
                 {r.posicao && <button className="botao-sec" onClick={() => avaliar(r.rota)}>Avaliar rota</button>}
-              </td>
+              </div></td>
             </tr>
           ))}
           {rotas.length === 0 && <tr><td colSpan={6}>Nenhuma rota cadastrada. Importe as planilhas primeiro.</td></tr>}
         </tbody>
       </table>
+      </div>
 
       {Object.entries(link).map(([numero, url]) => (
         <div key={numero} className="caixa-link">
