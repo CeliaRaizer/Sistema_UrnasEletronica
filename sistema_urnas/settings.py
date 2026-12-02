@@ -196,7 +196,11 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.IsAuthenticated',
     ],
     # limita requisições anônimas (as telas de campo não exigem login)
-    'DEFAULT_THROTTLE_RATES': {'anon': '120/min'},
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '120/min',
+        # Login: 10 tentativas/min e 100/dia por usuário; 30/min por endereço
+        'login_usuario': '10/min', 'login_usuario_dia': '100/day', 'login_ip': '30/min',
+    },
 }
 
 # CORS - libera o front-end React (rodando em outra porta) a chamar essa API

@@ -35,3 +35,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Exportações de dados do sistema (têm nomes e telefones de presidentes de prédio)
+dados*.json

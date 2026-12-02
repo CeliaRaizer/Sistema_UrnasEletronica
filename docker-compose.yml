@@ -21,7 +21,7 @@ services:
     depends_on:
       - web
     ports:
-      - "${PORTA:-8080}:80"
+      - "${PORTA:-8082}:80"
 
   tunel:
     image: cloudflare/cloudflared:latest

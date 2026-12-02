@@ -1,6 +1,7 @@
 # Hospedagem: celular, Docker e nginx
 
 > **Nuvem (staging/produção com HTTPS, Postgres e backup): veja [`docs/NUVEM.md`](docs/NUVEM.md).**
+> **Do seu computador, com endereço fixo (Tailscale Funnel): veja [`docs/TAILSCALE.md`](docs/TAILSCALE.md).**
 
 O sistema é um Django (API + `/admin/`) mais um site React. Em produção:
 
