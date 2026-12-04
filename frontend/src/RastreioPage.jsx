@@ -53,17 +53,25 @@ export default function RastreioPage() {
     if (!estado?.proximo || confirmando) return;
     const localId = estado.proximo.local_id;
     if (chegadasOk.has(localId)) return;
+    // um toque sem querer faria o local sumir da lista e avisaria o cartório à toa
+    if (!window.confirm(`Confirmar que você chegou em ${estado.proximo.local}?`)) return;
     setConfirmando(true);
     setChegadaErro("");
     setChegadaMsg("");
     try {
       const r = await confirmarChegada(codigo, { local_id: localId });
       setChegadasOk((prev) => new Set(prev).add(localId));
-      if (r.resultado === "ja_confirmada") {
-        setChegadaMsg("Chegada neste local já tinha sido confirmada. O cartório já foi avisado.");
-      } else {
-        setChegadaMsg("Chegada confirmada. O cartório foi notificado.");
+      // o servidor já devolve o PRÓXIMO local (o confirmado sai da lista): a tela avança na hora
+      if ("proximo" in r) {
+        setEstado((anterior) => ({
+          ...anterior, proximo: r.proximo, restantes: r.restantes, pendentes: r.pendentes, confirmados: r.confirmados,
+        }));
       }
+      const onde = r.local?.nome || "este local";
+      const seguinte = r.proximo ? ` Próximo local: ${r.proximo.local}.` : "";
+      setChegadaMsg(r.resultado === "ja_confirmada"
+        ? `A chegada em ${onde} já tinha sido confirmada. O cartório já foi avisado.${seguinte}`
+        : `Chegada em ${onde} confirmada. O cartório foi notificado.${seguinte}`);
     } catch (e) {
       setChegadaErro(e.message || "Não foi possível confirmar a chegada.");
     } finally {
@@ -73,6 +81,8 @@ export default function RastreioPage() {
 
   const p = estado?.proximo;
   const jaConfirmouEste = p && chegadasOk.has(p.local_id);
+  const confirmados = estado?.confirmados ?? 0;
+  const totalLocais = confirmados + (estado?.restantes ?? 0);   // só aparece "x de y" se a rota tem mais de um local
 
   return (
     <div className="conf">
@@ -102,9 +112,11 @@ export default function RastreioPage() {
               <br />Mantenha esta tela aberta e ligada.
             </div>
 
+            {chegadaMsg && <div className="conf-aviso conf-ok" role="status">✓ {chegadaMsg}</div>}
+
             {p ? (
               <section className="conf-cartao">
-                <h2>Próximo local</h2>
+                <h2>Próximo local{totalLocais > 1 ? ` (${confirmados + 1} de ${totalLocais})` : ""}</h2>
                 <div className="conf-local">
                   <div>
                     <strong>{p.local}</strong>
@@ -138,11 +150,14 @@ export default function RastreioPage() {
                 <p className="ajuda" style={{ marginTop: 8, fontSize: 13, color: "#555" }}>
                   Use quando chegar ao local para entregar as urnas. O cartório recebe uma notificação no celular/navegador.
                 </p>
-                {chegadaMsg && <div className="conf-aviso conf-ok" role="status" style={{ marginTop: 10 }}>{chegadaMsg}</div>}
                 {chegadaErro && <div className="conf-aviso conf-erro" role="alert" style={{ marginTop: 10 }}>{chegadaErro}</div>}
               </section>
             ) : estado ? (
-              <section className="conf-cartao"><p>Nenhum local pendente com localização cadastrada. Bom trabalho!</p></section>
+              <section className="conf-cartao">
+                <p>{confirmados > 0
+                  ? `Chegada confirmada em todos os locais desta rota (${confirmados}). Bom trabalho!`
+                  : "Nenhum local pendente com localização cadastrada. Bom trabalho!"}</p>
+              </section>
             ) : null}
 
             {pos && (

@@ -6,7 +6,8 @@ from pathlib import Path
 from django.conf import settings
 from django.db import connection
 
-from .models import Entrega, LocalVotacao, Ocorrencia, Rota, Secao, Urna
+from .models import AvisoChegada, Entrega, LocalVotacao, Ocorrencia, Rota, Secao, Urna
+from .rastreio import TELEFONE_PUSH_CARTORIO
 
 
 def copia_de_seguranca():
@@ -40,13 +41,20 @@ def _limpar_presidentes(qs):
     return qs.exclude(presidente="", presidente_telefone="", data_entrega=None, hora_saida=None, hora_prevista=None)
 
 
+def _apagar_chegadas_confirmadas():
+    """Chegadas que o motorista confirmou pelo celular: fazem parte da entrega e recomeçam junto com ela."""
+    AvisoChegada.objects.filter(telefone=TELEFONE_PUSH_CARTORIO).delete()
+
+
 def _apagar_urnas():
+    _apagar_chegadas_confirmadas()
     Ocorrencia.objects.all().delete()
     Entrega.objects.all().delete()
     Urna.objects.all().delete()
 
 
 def _desfazer_confirmacoes():
+    _apagar_chegadas_confirmadas()
     Ocorrencia.objects.all().delete()
     Entrega.objects.update(status=Entrega.EM_TRANSITO, recebido_por="", confirmado_em=None, local_informado=None)
 

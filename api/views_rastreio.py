@@ -8,12 +8,9 @@ from rest_framework.views import APIView
 from . import geo, rastreio
 from .models import AvisoChegada, LocalVotacao, Rota
 from .push import agendar_push_chegada
+from .rastreio import TELEFONE_PUSH_CARTORIO, inicio_do_dia
 from .realtime import avisar_painel
 from .views_urnas import PublicoView, erro
-
-# Identificador fixo no campo telefone de AvisoChegada para o aviso push ao cartório
-# (a unique_together rota/local/telefone impede notificação repetida no mesmo local).
-TELEFONE_PUSH_CARTORIO = "cartorio-push"
 
 
 class LinkRastreioView(APIView):
@@ -54,6 +51,8 @@ class ChegadaView(PublicoView):
     Motorista confirma que chegou ao local de entrega das urnas.
     Envia notificação Web Push aos dispositivos do cartório (service worker).
     local_id é opcional: se omitido, usa o local pendente mais próximo da última posição.
+    A confirmação vale só no dia: o local sai da lista do motorista e a resposta já traz o PRÓXIMO local,
+    para a tela avançar sem esperar a próxima posição de GPS (rota com 2 ou mais locais de votação).
     """
     def post(self, request, token):
         rota = Rota.objects.filter(token_rastreio=token).select_related("posicao").first() if len(token) >= 20 else None
@@ -74,7 +73,8 @@ class ChegadaView(PublicoView):
             pos = getattr(rota, "posicao", None)
             if pos is None:
                 return erro("Aguarde o GPS registrar a posição antes de confirmar a chegada.")
-            proximo = rastreio.proximo_local(rota, pos.latitude, pos.longitude, com_ruas=False)
+            proximo = rastreio.proximo_local(rota, pos.latitude, pos.longitude, com_ruas=False,
+                                             itens=rastreio.avaliar(rota, pos.latitude, pos.longitude, sem_chegada=True))
             if proximo is None:
                 return erro("Não há local pendente nesta rota para confirmar chegada.")
             local = LocalVotacao.objects.select_related("municipio").get(pk=proximo["local_id"])
@@ -82,6 +82,9 @@ class ChegadaView(PublicoView):
         mensagem = f"Motorista da rota {rota.numero} confirmou chegada em {local.nome}."
         try:
             with transaction.atomic():
+                # confirmação de um dia anterior (ensaio/teste) não vale hoje: renova em vez de dizer "já confirmada"
+                AvisoChegada.objects.filter(rota=rota, local=local, telefone=TELEFONE_PUSH_CARTORIO,
+                                            enviado_em__lt=inicio_do_dia()).delete()
                 aviso = AvisoChegada.objects.create(
                     rota=rota,
                     local=local,
@@ -98,6 +101,7 @@ class ChegadaView(PublicoView):
                 "rota": rota.numero,
                 "local": {"id": local.id, "nome": local.nome, "municipio": local.municipio.nome},
                 "detail": "Chegada neste local já foi confirmada anteriormente.",
+                **self._resumo(rota),
             })
 
         municipio = local.municipio.nome if local.municipio_id else ""
@@ -115,7 +119,16 @@ class ChegadaView(PublicoView):
             "rota": rota.numero,
             "local": {"id": local.id, "nome": local.nome, "municipio": municipio},
             "aviso_id": aviso.id,
+            **self._resumo(rota),
         })
+
+    @staticmethod
+    def _resumo(rota):
+        """Próximo local (sem os já confirmados), calculado da última posição conhecida. Sem GPS ainda: vazio."""
+        pos = getattr(rota, "posicao", None)
+        if pos is None:
+            return {}
+        return rastreio.resumo_motorista(rota, pos.latitude, pos.longitude, com_ruas=False)
 
 
 class RastreioPainelView(APIView):
@@ -133,7 +146,12 @@ class RastreioPainelView(APIView):
                                    "precisao_m": pos.precisao_m, "atualizado_em": pos.atualizado_em}
                 # todos os locais pendentes com coordenada (do mais perto ao mais longe): alimentam o mapa
                 item["pendentes"] = rastreio.avaliar(rota, pos.latitude, pos.longitude)
-                item["proximo"] = rastreio.proximo_local(rota, pos.latitude, pos.longitude, itens=item["pendentes"])
+                # o "próximo" pula os locais em que o motorista já confirmou a chegada (igual à tela dele)
+                ja_chegou = rastreio.locais_com_chegada(rota)
+                for i in item["pendentes"]:
+                    i["chegada_confirmada"] = i["local_id"] in ja_chegou
+                faltam = [i for i in item["pendentes"] if not i["chegada_confirmada"]]
+                item["proximo"] = rastreio.proximo_local(rota, pos.latitude, pos.longitude, itens=faltam)
             resposta.append(item)
         return Response(resposta)
 
