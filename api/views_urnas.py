@@ -15,9 +15,10 @@ from .importer_locais import importar_locais_rotas
 from .importer_presidentes import importar_presidentes
 from .manutencao import (ESCOPOS, copia_de_seguranca, excluir_local, excluir_rota,
                          impacto_local, impacto_rota)
-from .models import (Entrega, LocalVotacao, Municipio, Ocorrencia, Rota, Secao, Urna,
+from .models import (AvisoChegada, Entrega, LocalVotacao, Municipio, Ocorrencia, Rota, Secao, Urna,
                      normalizar_patrimonio)
 from .push import agendar_push_entrega
+from .rastreio import TELEFONE_PUSH_CARTORIO, locais_com_chegada, rota_finalizada
 
 
 def _hm(t):
@@ -274,7 +275,36 @@ class SecoesView(APIView):
     def get(self, request):
         qs = Secao.objects.select_related("local__municipio", "rota").prefetch_related("urnas") \
             .order_by("local__municipio__nome", "zona", "numero")
-        return Response([{
+        # Horários reais de entrega: a chegada confirmada pelo motorista (por rota e local) e o recebimento
+        # da urna confirmado pelo presidente (por local). Vale o mais recente de cada um.
+        chegadas = {}
+        for rota_id, local_id, quando in (AvisoChegada.objects.filter(telefone=TELEFONE_PUSH_CARTORIO)
+                                          .order_by("enviado_em").values_list("rota_id", "local_id", "enviado_em")):
+            chegadas[(rota_id, local_id)] = quando
+        recebimentos = {}
+        for local_id, quando, quem in (Entrega.objects.filter(status=Entrega.ENTREGUE, confirmado_em__isnull=False,
+                                                              urna__secao__isnull=False)
+                                       .order_by("confirmado_em")
+                                       .values_list("urna__secao__local_id", "confirmado_em", "recebido_por")):
+            recebimentos[local_id] = (quando, quem)
+        hoje = {}        # rota -> locais com chegada confirmada hoje (uma consulta por rota)
+        finalizada = {}  # rota -> True/False
+        for rota in {x.rota for x in qs if x.rota}:
+            hoje[rota.id] = locais_com_chegada(rota)
+            finalizada[rota.id] = rota_finalizada(rota)
+
+        def horarios(x):
+            chegada = chegadas.get((x.rota_id, x.local_id))
+            recebido = recebimentos.get(x.local_id)
+            return {
+                "chegada_em": chegada.isoformat() if chegada else None,
+                "chegada_hoje": bool(x.rota_id and x.local_id in hoje.get(x.rota_id, ())),
+                "recebido_em": recebido[0].isoformat() if recebido else None,
+                "recebido_por": recebido[1] if recebido else "",
+                "rota_finalizada": bool(x.rota_id and finalizada.get(x.rota_id)),
+            }
+
+        return Response([{**horarios(x),
             "id": x.id, "zona": x.zona, "numero": x.numero,
             "local": x.local.nome, "local_id": x.local_id, "area": x.local.area,
             "endereco": x.local.endereco, "bairro": x.local.bairro,

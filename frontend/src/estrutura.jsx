@@ -35,6 +35,15 @@ export const contar = (secoes) => ({
   comUrna: secoes.filter((s) => s.patrimonio).length,
 });
 
+// "00:42" se foi hoje; "03/12 00:42" se for de outro dia. Usa o horário do navegador (o mesmo de quem opera o painel).
+export const horaReal = (iso) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  const hm = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === new Date().toDateString()) return hm;
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${hm}`;
+};
+
 export const quando = (s) =>
   s.hora_prevista
     ? `${s.data_entrega ? s.data_entrega.slice(8, 10) + "/" + s.data_entrega.slice(5, 7) + " " : ""}${s.hora_prevista}`

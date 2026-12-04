@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { getSecoes } from "./api";
 import { FormLocal, FormRota } from "./FormEdicao";
 import { ExcluirLocal, ExcluirRota } from "./ExcluirDados";
-import { agrupar, Chips, contar, Filtros, FILTROS_VAZIOS, filtrarSecoes, Presidente, quando } from "./estrutura";
+import { agrupar, Chips, contar, Filtros, FILTROS_VAZIOS, filtrarSecoes, horaReal, Presidente, quando } from "./estrutura";
 
 export default function RotasView({ token, onIrImportar }) {
   const [secoes, setSecoes] = useState(null);
@@ -63,6 +63,7 @@ export default function RotasView({ token, onIrImportar }) {
           <details className="rota" key={n ?? "sem"} open>
             <summary>
               <strong>{n ? `Rota ${n}` : "Sem rota"}</strong>
+              {r.rota_finalizada && <span className="selo selo-entregue">✓ Rota finalizada</span>}
               <span className="rota-mun">{municipios}</span>
               <span className="rota-num">{nLocaisRota} {nLocaisRota === 1 ? "local" : "locais"} · {total} seções · <b>{comUrna}</b> com urna</span>
             </summary>
@@ -82,7 +83,7 @@ export default function RotasView({ token, onIrImportar }) {
             )}
             <div className="tabela-rolagem">
               <table>
-                <thead><tr><th>Local de votação</th><th>Presidente de prédio</th><th>Previsto</th><th>Seções</th><th></th></tr></thead>
+                <thead><tr><th>Local de votação</th><th>Presidente de prédio</th><th>Previsto</th><th>Entregue</th><th>Seções</th><th></th></tr></thead>
                 <tbody>
                   {locais.map((ss) => (
                     <Fragment key={ss[0].local_id}>
@@ -90,6 +91,16 @@ export default function RotasView({ token, onIrImportar }) {
                         <td>{ss[0].local}<small>{ss[0].municipio}</small></td>
                         <td><Presidente s={ss[0]} /></td>
                         <td>{quando(ss[0]) ?? "—"}{ss[0].hora_saida && <small>saída {ss[0].hora_saida}</small>}</td>
+                        <td>
+                          {ss[0].chegada_em || ss[0].recebido_em ? (
+                            <>
+                              {ss[0].chegada_em && <span>Chegada {horaReal(ss[0].chegada_em)}</span>}
+                              {ss[0].recebido_em && (
+                                <small>urna recebida {horaReal(ss[0].recebido_em)}{ss[0].recebido_por ? ` · ${ss[0].recebido_por}` : ""}</small>
+                              )}
+                            </>
+                          ) : "—"}
+                        </td>
                         <td><Chips secoes={ss} /></td>
                         <td className="acoes-linha">
                           <button className="botao-link" onClick={() => setEditando(`local-${ss[0].local_id}`)}>Editar</button>
@@ -97,12 +108,12 @@ export default function RotasView({ token, onIrImportar }) {
                         </td>
                       </tr>
                       {editando === `excluir-local-${ss[0].local_id}` && (
-                        <tr className="linha-form"><td colSpan={5}>
+                        <tr className="linha-form"><td colSpan={6}>
                           <ExcluirLocal token={token} local={ss[0]} onExcluido={excluido} onFechar={() => setEditando(null)} />
                         </td></tr>
                       )}
                       {editando === `local-${ss[0].local_id}` && (
-                        <tr className="linha-form"><td colSpan={5}>
+                        <tr className="linha-form"><td colSpan={6}>
                           <FormLocal token={token} dados={ss[0]} onSalvo={salvo} onCancelar={() => setEditando(null)} />
                         </td></tr>
                       )}

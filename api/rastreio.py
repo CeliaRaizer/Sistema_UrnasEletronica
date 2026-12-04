@@ -46,6 +46,16 @@ def locais_pendentes(rota):
     return pendentes
 
 
+def rota_finalizada(rota):
+    """True quando todos os locais da rota que levam urna já foram atendidos: o motorista confirmou a chegada
+    hoje OU as urnas do local já foram confirmadas como entregues (mesma regra da tela do motorista)."""
+    com_urna = LocalVotacao.objects.filter(secoes__rota=rota, secoes__urnas__isnull=False).distinct().exists()
+    if not com_urna:
+        return False
+    em_aberto = {local.id for local in locais_pendentes(rota)}
+    return not (em_aberto - locais_com_chegada(rota))
+
+
 def avaliar(rota, lat, lng, sem_chegada=False):
     """
     Para a posição dada, devolve os locais pendentes com coordenadas, do mais próximo ao mais distante,

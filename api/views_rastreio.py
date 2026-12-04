@@ -140,7 +140,8 @@ class RastreioPainelView(APIView):
         for rota in Rota.objects.select_related("posicao"):
             pos = getattr(rota, "posicao", None)
             item = {"rota": rota.numero, "responsavel": rota.responsavel, "placa": rota.placa,
-                    "rastreando": bool(rota.token_rastreio), "posicao": None, "proximo": None, "pendentes": []}
+                    "rastreando": bool(rota.token_rastreio), "posicao": None, "proximo": None, "pendentes": [],
+                    "finalizada": rastreio.rota_finalizada(rota)}
             if pos:
                 item["posicao"] = {"latitude": pos.latitude, "longitude": pos.longitude,
                                    "precisao_m": pos.precisao_m, "atualizado_em": pos.atualizado_em}

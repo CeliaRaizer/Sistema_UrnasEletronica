@@ -80,7 +80,7 @@ export default function RastreioView({ token }) {
                   </>
                 ) : r.rastreando ? "aguardando o motorista" : "sem link"}
               </div></td>
-              <td data-label="Próximo local"><div className="valor">{r.proximo ? `${r.proximo.local} (${r.proximo.municipio})` : r.posicao ? "nada pendente" : "—"}</div></td>
+              <td data-label="Próximo local"><div className="valor">{r.proximo ? `${r.proximo.local} (${r.proximo.municipio})` : r.finalizada ? "✓ Rota finalizada" : r.posicao ? "nada pendente" : "—"}</div></td>
               <td data-label="Distância / chegada"><div className="valor">
                 {r.proximo ? (
                   <>

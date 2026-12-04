@@ -158,3 +158,66 @@ class ChegadaDoisLocaisTests(TestCase):
         self.assertEqual(item["proximo"]["local"], "Escola B")
         por_nome = {p["local"]: p["chegada_confirmada"] for p in item["pendentes"]}
         self.assertEqual(por_nome, {"Escola A": True, "Escola B": False})
+
+    # --- tela Rotas: horários reais e "rota finalizada" ------------------------------------------
+    def entrar(self):
+        user = User.objects.create_user("operador", password="x")
+        self.cliente.credentials(HTTP_AUTHORIZATION="Token " + Token.objects.create(user=user).key)
+
+    def secoes_da_rota(self):
+        return {s["local"]: s for s in self.cliente.get("/api/secoes/").json() if s["rota"] == 1}
+
+    def test_rota_so_fica_finalizada_depois_de_atender_todos_os_locais(self):
+        self.entrar()
+        antes = self.secoes_da_rota()
+        self.assertFalse(any(s["rota_finalizada"] for s in antes.values()))
+        self.assertIsNone(antes["Escola A"]["chegada_em"])
+
+        self.chegada(self.a)
+        meio = self.secoes_da_rota()
+        self.assertIsNotNone(meio["Escola A"]["chegada_em"])
+        self.assertTrue(meio["Escola A"]["chegada_hoje"])
+        self.assertIsNone(meio["Escola B"]["chegada_em"])
+        self.assertFalse(meio["Escola A"]["rota_finalizada"])
+
+        self.chegada(self.b)
+        fim = self.secoes_da_rota()
+        self.assertTrue(all(s["rota_finalizada"] for s in fim.values()))
+        self.assertFalse(rastreio.rota_finalizada(Rota.objects.create(numero=2)))   # rota sem urna não "finaliza"
+
+    def test_horario_do_recebimento_da_urna_e_urna_recebida_conta_como_atendida(self):
+        self.entrar()
+        recebida = timezone.now()
+        Entrega.objects.filter(urna__secao__local=self.a).update(
+            status=Entrega.ENTREGUE, confirmado_em=recebida, recebido_por="Maria")
+        s = self.secoes_da_rota()
+        self.assertEqual(s["Escola A"]["recebido_por"], "Maria")
+        self.assertIsNotNone(s["Escola A"]["recebido_em"])
+        self.assertIsNone(s["Escola B"]["recebido_em"])
+        self.assertEqual(s["Escola B"]["recebido_por"], "")
+        # A foi recebida pelo presidente (sem o motorista tocar em nada); falta só a B
+        self.assertFalse(s["Escola B"]["rota_finalizada"])
+        self.chegada(self.b)
+        self.assertTrue(all(x["rota_finalizada"] for x in self.secoes_da_rota().values()))
+
+    def test_chegada_de_outro_dia_aparece_no_horario_mas_nao_finaliza_a_rota_hoje(self):
+        self.entrar()
+        self.chegada(self.a)
+        self.chegada(self.b)
+        AvisoChegada.objects.update(enviado_em=timezone.now() - timedelta(days=1))
+        s = self.secoes_da_rota()
+        self.assertIsNotNone(s["Escola A"]["chegada_em"])           # o histórico continua visível
+        self.assertFalse(s["Escola A"]["chegada_hoje"])
+        self.assertFalse(s["Escola A"]["rota_finalizada"])
+
+    def test_painel_gps_marca_a_rota_finalizada(self):
+        self.entrar()
+        self.posicao()
+        achar = lambda: next(i for i in self.cliente.get("/api/rastreio/").json() if i["rota"] == 1)
+        self.assertFalse(achar()["finalizada"])
+        self.chegada(self.a)
+        self.assertFalse(achar()["finalizada"])
+        self.chegada(self.b)
+        item = achar()
+        self.assertTrue(item["finalizada"])
+        self.assertIsNone(item["proximo"])
