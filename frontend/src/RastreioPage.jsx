@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { enviarPosicao } from "./api";
+import { confirmarChegada, enviarPosicao } from "./api";
 import JusticaEleitoralLogo from "./JusticaEleitoralLogo";
 import MapaRotas from "./MapaRotas";
 import "./confirmacao.css";
@@ -13,6 +13,11 @@ export default function RastreioPage() {
   const [erro, setErro] = useState("");
   const [ultimoEnvio, setUltimoEnvio] = useState(null);
   const [pos, setPos] = useState(null);         // posição atual deste celular, para o mapa
+  const [chegadaMsg, setChegadaMsg] = useState("");
+  const [chegadaErro, setChegadaErro] = useState("");
+  const [confirmando, setConfirmando] = useState(false);
+  // locais cujo push de chegada já foi enviado nesta sessão (evita clique duplo)
+  const [chegadasOk, setChegadasOk] = useState(() => new Set());
   const ultima = useRef({ t: 0 });
   const wake = useRef(null);
 
@@ -44,7 +49,31 @@ export default function RastreioPage() {
     return () => { navigator.geolocation.clearWatch(id); wake.current?.release?.(); };
   }, [ativo, codigo]);
 
+  async function aoConfirmarChegada() {
+    if (!estado?.proximo || confirmando) return;
+    const localId = estado.proximo.local_id;
+    if (chegadasOk.has(localId)) return;
+    setConfirmando(true);
+    setChegadaErro("");
+    setChegadaMsg("");
+    try {
+      const r = await confirmarChegada(codigo, { local_id: localId });
+      setChegadasOk((prev) => new Set(prev).add(localId));
+      if (r.resultado === "ja_confirmada") {
+        setChegadaMsg("Chegada neste local já tinha sido confirmada. O cartório já foi avisado.");
+      } else {
+        setChegadaMsg("Chegada confirmada. O cartório foi notificado.");
+      }
+    } catch (e) {
+      setChegadaErro(e.message || "Não foi possível confirmar a chegada.");
+    } finally {
+      setConfirmando(false);
+    }
+  }
+
   const p = estado?.proximo;
+  const jaConfirmouEste = p && chegadasOk.has(p.local_id);
+
   return (
     <div className="conf">
       <header className="conf-topo">
@@ -92,6 +121,25 @@ export default function RastreioPage() {
                 <a className="conf-pri" style={{ textAlign: "center", textDecoration: "none", display: "block", lineHeight: "26px" }}
                   href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}&travelmode=driving`}
                   target="_blank" rel="noreferrer">Navegar até este local</a>
+
+                <button
+                  type="button"
+                  className="conf-pri"
+                  style={{ marginTop: 12, width: "100%" }}
+                  disabled={confirmando || jaConfirmouEste}
+                  onClick={aoConfirmarChegada}
+                >
+                  {jaConfirmouEste
+                    ? "Chegada já confirmada"
+                    : confirmando
+                      ? "Confirmando…"
+                      : "Confirmar chegada neste local"}
+                </button>
+                <p className="ajuda" style={{ marginTop: 8, fontSize: 13, color: "#555" }}>
+                  Use quando chegar ao local para entregar as urnas. O cartório recebe uma notificação no celular/navegador.
+                </p>
+                {chegadaMsg && <div className="conf-aviso conf-ok" role="status" style={{ marginTop: 10 }}>{chegadaMsg}</div>}
+                {chegadaErro && <div className="conf-aviso conf-erro" role="alert" style={{ marginTop: 10 }}>{chegadaErro}</div>}
               </section>
             ) : estado ? (
               <section className="conf-cartao"><p>Nenhum local pendente com localização cadastrada. Bom trabalho!</p></section>

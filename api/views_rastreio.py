@@ -1,12 +1,19 @@
 """GPS das rotas: link do motorista, recebimento de posição e avaliação do local mais próximo."""
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import geo, rastreio
-from .models import Rota
+from .models import AvisoChegada, LocalVotacao, Rota
+from .push import agendar_push_chegada
+from .realtime import avisar_painel
 from .views_urnas import PublicoView, erro
+
+# Identificador fixo no campo telefone de AvisoChegada para o aviso push ao cartório
+# (a unique_together rota/local/telefone impede notificação repetida no mesmo local).
+TELEFONE_PUSH_CARTORIO = "cartorio-push"
 
 
 class LinkRastreioView(APIView):
@@ -39,6 +46,76 @@ class PosicaoView(PublicoView):
             precisao = None
         resumo = rastreio.registrar_posicao(rota, float(lat), float(lng), precisao)
         return Response({"rota": rota.numero, **resumo})
+
+
+class ChegadaView(PublicoView):
+    """
+    POST /api/rastreio/<token>/chegada/ { local_id? }
+    Motorista confirma que chegou ao local de entrega das urnas.
+    Envia notificação Web Push aos dispositivos do cartório (service worker).
+    local_id é opcional: se omitido, usa o local pendente mais próximo da última posição.
+    """
+    def post(self, request, token):
+        rota = Rota.objects.filter(token_rastreio=token).select_related("posicao").first() if len(token) >= 20 else None
+        if rota is None:
+            return erro("Link de rastreio inválido ou expirado.", 404)
+
+        local = None
+        local_id = request.data.get("local_id")
+        if local_id is not None:
+            try:
+                local = LocalVotacao.objects.select_related("municipio").get(pk=int(local_id))
+            except (TypeError, ValueError, LocalVotacao.DoesNotExist):
+                return erro("Local inválido.")
+            # garante que o local pertence à rota
+            if not local.secoes.filter(rota=rota).exists():
+                return erro("Este local não faz parte desta rota.")
+        else:
+            pos = getattr(rota, "posicao", None)
+            if pos is None:
+                return erro("Aguarde o GPS registrar a posição antes de confirmar a chegada.")
+            proximo = rastreio.proximo_local(rota, pos.latitude, pos.longitude, com_ruas=False)
+            if proximo is None:
+                return erro("Não há local pendente nesta rota para confirmar chegada.")
+            local = LocalVotacao.objects.select_related("municipio").get(pk=proximo["local_id"])
+
+        mensagem = f"Motorista da rota {rota.numero} confirmou chegada em {local.nome}."
+        try:
+            with transaction.atomic():
+                aviso = AvisoChegada.objects.create(
+                    rota=rota,
+                    local=local,
+                    telefone=TELEFONE_PUSH_CARTORIO,
+                    mensagem=mensagem[:300],
+                    canal="webpush",
+                    sucesso=True,
+                    detalhe="notificação push ao cartório",
+                )
+        except IntegrityError:
+            # já confirmou chegada neste local nesta rota
+            return Response({
+                "resultado": "ja_confirmada",
+                "rota": rota.numero,
+                "local": {"id": local.id, "nome": local.nome, "municipio": local.municipio.nome},
+                "detail": "Chegada neste local já foi confirmada anteriormente.",
+            })
+
+        municipio = local.municipio.nome if local.municipio_id else ""
+        transaction.on_commit(
+            lambda: agendar_push_chegada(rota.numero, local.nome, municipio),
+            robust=True,
+        )
+        transaction.on_commit(
+            lambda: avisar_painel("chegada", rota=rota.numero, local_id=local.id),
+            robust=True,
+        )
+
+        return Response({
+            "resultado": "confirmada",
+            "rota": rota.numero,
+            "local": {"id": local.id, "nome": local.nome, "municipio": municipio},
+            "aviso_id": aviso.id,
+        })
 
 
 class RastreioPainelView(APIView):

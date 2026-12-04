@@ -1,9 +1,14 @@
 # GPS das rotas, local mais próximo e aviso por SMS
 
-## Notificação push de entrega
-No painel do cartório, escolha **Ativar notificações** e permita os avisos do navegador. Quando o motorista
-confirmar a entrega de uma urna, os dispositivos inscritos da conta recebem uma notificação, mesmo com o painel
-fechado. Cada navegador/dispositivo precisa ser ativado separadamente; HTTPS é necessário (localhost funciona).
+## Notificação push de entrega e de chegada
+No painel do cartório, escolha **Ativar notificações** e permita os avisos do navegador. Os dispositivos
+inscritos recebem notificação (mesmo com o painel fechado) em dois momentos:
+
+1. **Chegada ao local** — na tela do motorista (`/rastreio/...`), ao tocar em **Confirmar chegada neste local**,
+   o cartório é avisado via service worker (Web Push). Só uma vez por rota/local.
+2. **Urna entregue** — quando o campo confirma a entrega de uma urna no fluxo de confirmação.
+
+Cada navegador/dispositivo precisa ser ativado separadamente; HTTPS é necessário (localhost funciona).
 
 Configure `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_VAPID_PRIVATE_KEY` e `WEBPUSH_VAPID_SUBJECT` no ambiente do
 Django. Gere o par uma única vez no ambiente Python do projeto com:

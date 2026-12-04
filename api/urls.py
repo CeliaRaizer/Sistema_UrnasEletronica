@@ -33,4 +33,5 @@ urlpatterns = [
     path("rotas/<int:numero>/avaliar/", r.AvaliarRotaView.as_view()),
     path("rastreio/", r.RastreioPainelView.as_view()),
     path("rastreio/<str:token>/posicao/", r.PosicaoView.as_view()),
+    path("rastreio/<str:token>/chegada/", r.ChegadaView.as_view()),
 ]

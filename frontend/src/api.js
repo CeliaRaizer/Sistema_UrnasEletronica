@@ -163,6 +163,10 @@ export const avaliarRota = (token, numero) => chamar(token, `/rotas/${numero}/av
 export const enviarPosicao = (tokenRastreio, corpo) =>
   enviarJson(`/rastreio/${encodeURIComponent(tokenRastreio)}/posicao/`, corpo);
 
+/** Motorista confirma chegada ao local (dispara push ao cartório). corpo: { local_id? } */
+export const confirmarChegada = (tokenRastreio, corpo = {}) =>
+  enviarJson(`/rastreio/${encodeURIComponent(tokenRastreio)}/chegada/`, corpo);
+
 export const getPushConfig = (token) => chamar(token, "/push/config/");
 export const salvarPush = (token, inscricao) =>
   chamar(token, "/push/subscriptions/", {
